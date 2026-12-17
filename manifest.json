@@ -2,7 +2,7 @@
   ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
   ".github/workflows/reproduce.yml": "a3e21786142abdae53543ac8eb7c445e962001929524de01abe0672e5b8536b7",
   ".gitignore": "6f40b7ea069a64378cd5ef9de9629173020ed6e23133da7d2e8c234d38f95ec7",
-  "CITATION.cff": "006fbcda8fb9f74389e6df682a924b7f7b1bb5c5c9a974e759bb9816613f94c1",
+  "CITATION.cff": "d04275ec5c7803fb0cf4394a9b0aaa61f84234683a745dd4523991c33da73f3f",
   "METHODS.md": "f0324b5df91b1fad9c0ad6db1f97dfd5a1a1e59fa14bee3b17b57ab2f02ae97e",
   "README.md": "c55a21767e7dbe1bce8929287c69c13626323fb25b2f72ffe25c6a6c93dc5636",
   "continuous11.py": "bc7b1078817db0618cd34d6c21ad4fd0b671e0668c86982c29d3766754c2c3f6",
@@ -15,7 +15,7 @@
   "requirements.txt": "52264142e7b690bc71f7e3c9835fde4cb8ab036c161f79ff15dc5f2e3b8e3287",
   "stable11.py": "16e3cb3bbff1d5f015c6a4b18c490b7ab4bc8613c92f596df464fb23b2c953db",
   "tests/test_analysis.py": "bf623ebb93d8b36eab7ce42d090dfc2d91d72d6b557e1237a9543876c58406d5",
-  "tests/test_release.py": "dcf1e1a91515e977123ba816f2e3bf21d141e5eca716d50a95b5482d27f5b2c5",
+  "tests/test_release.py": "e9653f1348f5dea67a4dbd82f35ddc596b769aa88ca0b769728606208168e926",
   "trial11.py": "2416c0573a13e8fb47370aeb265b4eaf3ddc18624b1be235154579b59bd4b84e",
-  "verify.py": "910476268233e65b4b4f2f17c54b60c37dcf8f9c86fca1387b2457764b226c3d"
+  "verify.py": "8e3429fecf719b1f5e11e3f0783136ba96bb72a53e993a120bd1409f8ea09c8d"
 }

@@ -16,6 +16,21 @@ class Release(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(d)
 
+    def test_resolved_root_and_escape(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td) / "repo"
+            (d / "child").mkdir(parents=True)
+            alias = d / "child" / ".."
+            valid = hashlib.sha256(b"test").hexdigest()
+            for x in (d / "inside", d.parent / "outside"):
+                x.write_bytes(b"test")
+            manifest = d / "manifest.json"
+            manifest.write_text(json.dumps({"inside": valid}))
+            verify(alias)
+            manifest.write_text(json.dumps({"../outside": valid}))
+            with self.assertRaises(ValueError):
+                verify(alias)
+
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)

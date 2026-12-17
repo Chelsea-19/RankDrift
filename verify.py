@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parent
 
 
 def verify(root=ROOT):
+    # Windows can supply the short alias of the temporary directory.
+    # Resolve both sides before checking containment.
+    root = Path(root).resolve(strict=True)
     inventory = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if not inventory:
         raise ValueError("Empty inventory")
