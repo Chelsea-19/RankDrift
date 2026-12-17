@@ -1,0 +1,16 @@
+# Track only reviewed source files. New data and outputs stay untracked.
+*
+!/.gitignore
+!/.gitattributes
+!/*.py
+!/requirements.txt
+!/CITATION.cff
+!/README.md
+!/METHODS.md
+!/LICENSE
+!/manifest.json
+!/tests/
+!/tests/test_*.py
+!/.github/
+!/.github/workflows/
+!/.github/workflows/reproduce.yml
