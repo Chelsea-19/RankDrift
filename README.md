@@ -1,56 +1,135 @@
-# Rank Shift Audit
+# RankDrift
 
-How stable is the ordering of two or more scoring systems when the source of negative examples changes? Rank Shift Audit evaluates **existing scores** and reports aggregate changes in average precision (AP). It runs offline on CPU.
+[![Windows and Linux checks](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml/badge.svg?branch=main)](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml) · **Python 3.11** · **CPU** · **Offline after installation**
 
-| Task | Command | Main output |
-|---|---|---|
-| Audit two scores after labels are available | `rankaudit.py` | An HTML report, a curve and optional bounds on 800 subintervals |
-| Compare several score columns together | `joint11.py` | Pairwise bounds, bootstrap margin and unresolved comparisons |
-| Record a forecast before seeing target labels | `trial11.py` | A receipt digest and, after labels arrive, an error table against the zero-change baseline |
+**Would the same model still win if you changed where the negative examples came from?** RankDrift takes a CSV of existing scores and shows how that choice affects average precision (AP). You can inspect a pair of models, compare several at once or record a forecast before target labels arrive.
 
-The demo generates artificial data locally. No scores, sequences, model weights or empirical paper inputs are bundled. A successful demo establishes software behavior only. Forecast accuracy on independent studies and real-world utility remain separate questions.
+[Run the demo](#run-the-demo) · [Prepare a CSV](#prepare-a-csv) · [Compare models](#compare-models) · [Lock a forecast](#lock-a-forecast) · [Statistical details](METHODS.md)
 
-## Quick start
+![On the synthetic fixture A starts ahead at zero, but B leads when half of negatives come from all-negative groups.](docs/demo.svg)
 
-Use a fresh 64-bit CPython 3.11 environment. The installer needs PyPI or a local wheelhouse. Calculation is offline. Run from the project root.
+### Read the reversal
+
+The demo holds the positive examples and their prevalence fixed. At the left edge, all negatives come from groups containing both classes. Moving right increases the share drawn from groups with no observed positives. The scores stay fixed throughout.
+
+| Share from all-negative groups | AP of A | AP of B | A − B | Leader |
+|---:|---:|---:|---:|:---|
+| 0% | 0.1960 | 0.1355 | +0.0605 | A |
+| 50% | 0.1169 | 0.1619 | −0.0450 | B |
+
+The gap changes by **−0.1055 AP units**. A reversal occurs because the gap crosses zero. A large change alone would not establish a reversal. In this generated example the joint comparison returns `unresolved`, so the sample does not support declaring a stable winner across the entire interval.
+
+## Run the demo
+
+Start in a terminal with 64-bit Python 3.11. Cloning a private repository requires GitHub access.
 
 ```sh
-python -m venv .venv
+git clone https://github.com/Chelsea-19/RankDrift.git
+cd RankDrift
 ```
 
-Activate with `.venv\Scripts\Activate.ps1` in Windows PowerShell or `. .venv/bin/activate` in a POSIX shell.
+**Windows PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**Linux or macOS**
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+```
+
+**Install and run** in the activated environment.
 
 ```sh
 python -B verify.py
 python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
 python -m pip check
-python -B -m unittest discover -s tests -v
 python -B demo.py --out out
 ```
 
-Choose a new output directory each time. `verify.py` checks the distributed files against their SHA-256 manifest. Use a clean copy with LF line endings.
+Open **`out/audit/report.html`** in your browser. The demo generates 320 synthetic target records in 80 groups and 40 clusters, then runs all three workflows. No study files, GPU, API key or model download are needed. Each run needs a fresh destination.
 
+| What to inspect | Where to look |
+|---|---|
+| How the AP gap changes relative to the starting mix | `out/audit/report.html` |
+| The values behind the chart above | `out/audit/curve.csv` |
+| Which model leads on each of 800 narrow intervals for this sample | `out/audit/order.csv` |
+| Which pairwise rankings survive the joint uncertainty margin | `out/order.csv` |
+| How nine forecasts compare with predicting zero change | `out/errors.csv` |
+| Input and code digests, predictions and demo checks | `out/receipt.json` and `out/verification.json` |
 
-## Run individual commands
+## Prepare a CSV
 
-The demo generates the example CSVs in `out/`. The following commands use a new destination for each result. Use the Python interpreter from the environment above.
+Use UTF-8, a header, binary labels and finite numeric scores. Higher scores should favor positives. A `group` defines where negatives come from. A `cluster` defines which observations must be resampled together. Each group must belong to one cluster.
+
+```csv
+group,cluster,label,score_a,score_b,score_c
+g1,c1,1,0.90,0.70,0.85
+g1,c1,0,0.35,0.40,0.50
+g2,c2,0,0.91,0.30,0.60
+g2,c2,0,0.83,0.20,0.55
+```
+
+This tiny example illustrates the schema. Use `out/joint.csv` for the working example. You need both mixed groups and all-negative groups. The standardized curve excludes positives from all-positive groups. The native AP in the report uses the original sample, so the two AP values can differ.
+
+## Compare models
+
+### Two scores with known labels
 
 ```sh
 python -B rankaudit.py out/joint.csv --prevalence 0.03638270409809616 --draws 2000 --fine --out paired-report
-python -B joint11.py out/joint.csv order.csv --draws 5000
+```
+
+This reads `score_a` and `score_b`. Choose a prevalence strictly between zero and one. The value above matches the fixed 902/24,792 used by the joint and forecast workflows. The HTML chart shows the **change in the gap**. The README chart shows **each AP separately**. The shaded band covers a 41-point grid. The `--fine` bounds describe the observed sample between grid points.
+
+### Several scores with known labels
+
+```sh
+python -B joint11.py out/joint.csv joint-results.csv --draws 5000
+```
+
+Place `group,cluster,label` first, followed by at least two named score columns. For every pair, the output identifies A and B by column name. Read `joint_order` before interpreting the point estimates.
+
+| Result | Interpretation |
+|---|---|
+| `A` or `B` | That score remains ahead over the full 0–80% range after the joint margin. |
+| `unresolved` | A single ordering cannot be established across the range. This includes possible crossings and imprecise estimates. |
+| `insufficient support` | Fewer than 95% of draws were usable or a required group type occurs in fewer than 20 clusters. More draws cannot create missing clusters. |
+
+## Lock a forecast
+
+Use this workflow when the training set is labeled and the target scores are known. Keep target labels separate until after the receipt is saved. The following files are generated by the demo.
+
+| File | Exact column order |
+|---|---|
+| Training | `group,label,score_a,score_b` |
+| Unlabeled target | `record,group,score_a,score_b` |
+| Labels released later | `record,label` |
+
+**Before labels arrive**, make sure training and target groups do not overlap. Run the following command and store its printed SHA-256 digest independently of the receipt.
+
+```sh
 python -B trial11.py out/training.csv out/target.csv receipt.json
 ```
 
-Retain the digest printed by the last command independently before viewing target labels. After labels are released, replace `SAVED_SHA256` with that original digest.
+**After labels arrive**, replace `SAVED_SHA256` with the original digest. Each target record needs exactly one matching label. Row order can differ.
 
 ```sh
 python -B trial11.py out/training.csv out/target.csv receipt.json --labels out/labels.csv --expected SAVED_SHA256 --out comparison.csv
 ```
 
-Open `out/audit/report.html` in a browser for the synthetic two-score report. `out/order.csv` covers all model pairs. `out/errors.csv` compares nine forecasting rules. The synthetic demo intentionally has all labels available locally and cannot demonstrate prospective validation.
+A negative `error_minus_zero` means the method had smaller absolute error than predicting zero change on this target. The digest detects changes to the receipt. The evaluation also checks the recorded inputs and scripts. Independent custody and timestamps are still needed for a prospective blind study. The synthetic demo cannot establish forecasting performance on new studies.
 
-## Scope and citation
+## Verification and reuse
 
-See [Methods and data](METHODS.md) for the input contract, calculations and limits. Cite the software version and commit used in your analysis. The [citation file](CITATION.cff) identifies the software only.
+```sh
+python -B -m unittest discover -s tests -v
+```
 
-This local candidate carries no public licence. Synthetic examples are generated from code. No external data is bundled.
+The tests compare weighted AP with scikit-learn, check ties and continuous bounds, and challenge the receipt with altered files. If verification fails, use a clean checkout with LF line endings. Keep real data and reports outside the repository.
+
+See [Methods and data](METHODS.md) for the formulas, resampling assumptions and limits. Cite the [software metadata](CITATION.cff) together with the commit you used. This private preview has no public software licence.

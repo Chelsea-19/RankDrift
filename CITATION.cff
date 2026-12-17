@@ -1,7 +1,9 @@
 cff-version: 1.2.0
 message: "Cite the exact software version and commit used in your analysis."
-title: "Rank Shift Audit"
+title: "RankDrift"
 type: software
 authors:
   - name: "Chelsea-19"
 version: "1.0.0-rc.2"
+
+repository-code: "https://github.com/Chelsea-19/RankDrift"
