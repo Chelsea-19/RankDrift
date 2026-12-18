@@ -1,39 +1,63 @@
 """Run the three command-line workflows on artificial observations."""
 
-import argparse, json, subprocess, sys, tempfile
+import argparse
+import json
+import os
 from pathlib import Path
-from examples import generate
-from verify import verify
+import subprocess
+import sys
+import tempfile
 import numpy as np
 import pandas as pd
+from .engine import P
+from .examples import generate
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--out", type=Path, default=Path("out"))
-    opt = p.parse_args()
+def _subenv():
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    root = str(ROOT)
+    parts = [p for p in existing.split(os.pathsep) if p] if existing else []
+    if root not in parts:
+        parts.insert(0, root)
+    env["PYTHONPATH"] = os.pathsep.join(parts)
+    return env
+
+
+def add_arguments(parser):
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    return parser
+
+
+def run_cli(opt, parser=None):
     out = opt.out.resolve()
     if out.exists():
-        p.error("Select a new output directory.")
-    verify()
+        msg = "Select a new output directory."
+        if parser is not None:
+            parser.error(msg)
+        raise FileExistsError(msg)
+    if (ROOT / "verify.py").is_file() and (ROOT / "manifest.json").is_file():
+        subprocess.check_call([sys.executable, "-B", str(ROOT / "verify.py")])
     out.parent.mkdir(exist_ok=True, parents=True)
+    env = _subenv()
     with tempfile.TemporaryDirectory(dir=out.parent) as folder:
         work = Path(folder) / "report"
         generate(work)
 
-        def cli(name, *args):
+        def cli(subcmd, *args):
             return subprocess.check_output(
-                [sys.executable, "-B", str(ROOT / (name + ".py")), *args],
+                [sys.executable, "-B", "-m", "rankdrift", subcmd, *args],
                 cwd=work,
+                env=env,
                 text=True,
             ).strip()
 
         trial = ["training.csv", "target.csv", "receipt.json"]
-        digest = cli("trial11", *trial)
+        digest = cli("trial", *trial)
         cli(
-            "trial11",
+            "trial",
             *trial,
             "--labels",
             "labels.csv",
@@ -42,21 +66,21 @@ def main():
             "--out",
             "errors.csv",
         )
-        cli("joint11", "joint.csv", "order.csv", "--draws", "500")
+        cli("joint", "joint.csv", "order.csv", "--draws", "500")
         cli(
-            "rankaudit",
+            "audit",
             "joint.csv",
             "--out",
             "audit",
             "--prevalence",
-            str(902 / 24792),
+            str(P),
             "--draws",
             "500",
             "--fine",
         )
         errors = pd.read_csv(work / "errors.csv").set_index("method")
         order = pd.read_csv(work / "order.csv")
-        summary = json.loads((work / "audit/summary.json").read_text())
+        summary = json.loads((work / "audit/summary.json").read_text(encoding="utf-8"))
         np.testing.assert_allclose(
             errors.observed, summary["shift"], atol=1e-12, rtol=0
         )
@@ -80,10 +104,15 @@ def main():
             records=summary["records"],
         )
         (work / "verification.json").write_text(
-            json.dumps(info, indent=2) + "\n", encoding="utf-8"
+            json.dumps(info, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
         work.rename(out)
     print("PASS", info)
+
+
+def main(argv=None):
+    parser = add_arguments(argparse.ArgumentParser(description=__doc__))
+    run_cli(parser.parse_args(argv), parser=parser)
 
 
 if __name__ == "__main__":

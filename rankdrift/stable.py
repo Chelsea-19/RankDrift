@@ -1,16 +1,16 @@
 """Two forecasts of a change in aggregate average precision, plus baselines."""
 
-from forecast10 import predict
-from engine import dense, features, logistic, orders, expected, estimand
-from scipy.stats import rankdata
 import numpy as np
+from scipy.stats import rankdata
+from .engine import P, dense, estimand, expected, features, logistic, orders
+from .forecast import predict
 
 
 def percentile(a):
     return rankdata(a) / (len(a) + 1)
 
 
-def forecasts(d):
+def forecasts(d, rate=P):
     g, h = d["g"], d["h"]
     a, b, c, e = map(percentile, [d["a"], d["b"], d["c"], d["e"]])
     y = d["y"]
@@ -22,9 +22,9 @@ def forecasts(d):
     u, v = fit(0), fit(3)
 
     def project(p):
-        return float(estimand(orders(c, e), expected(dense(h), p))[0])
+        return float(estimand(orders(c, e), expected(dense(h), p), rate=rate)[0])
 
-    x = predict((g, y, a, b), (h + len(g), c, e))
+    x = predict((g, y, a, b), (h + len(g), c, e), rate=rate)
     if abs(project(u) - x["single"]) >= 1.0e-10:
         raise ValueError("Calibration mismatch")
     return {
@@ -38,9 +38,9 @@ def forecasts(d):
     }
 
 
-def check(d):
-    x = forecasts(d)
-    b = forecasts(dict(d, a=d["b"], b=d["a"], c=d["e"], e=d["c"]))
+def check(d, rate=P):
+    x = forecasts(d, rate=rate)
+    b = forecasts(dict(d, a=d["b"], b=d["a"], c=d["e"], e=d["c"]), rate=rate)
     if abs(b["symmetric"] + x["symmetric"]) >= 1e-10:
         raise ValueError("Swap check failed")
     return x

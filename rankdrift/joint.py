@@ -1,12 +1,18 @@
 """Joint ranking sensitivity across a continuous range, conditional on observed label strata."""
 
-from continuous11 import params, allpairs
-from engine import dense
-import pandas as pd, numpy as np, argparse, csv, re
+import argparse
+import csv
 from itertools import combinations
+import re
+import numpy as np
+import pandas as pd
+from .continuous import allpairs, params
+from .engine import P, dense
 
 
-def audit(t, draws=5000, seed=11103):
+def audit(t, draws=5000, seed=11103, prevalence=P):
+    if not (0 < prevalence < 1) or not np.isfinite(prevalence):
+        raise ValueError("Specify a case fraction strictly between zero and one")
     if list(t)[:3] != ["group", "cluster", "label"] or t.shape[1] < 5:
         raise ValueError("Need group,cluster,label then at least two score columns")
     if not t.columns.is_unique or any(
@@ -45,8 +51,8 @@ def audit(t, draws=5000, seed=11103):
     models = list(t)[3:]
     info = [params(t[j].to_numpy(float), w, g) for j in models]
     grid = np.linspace(0, 0.8, 41)
-    fixed = allpairs(info, np.ones((1, k)), grid)[0]
-    fine = allpairs(info, np.ones((1, k)), np.linspace(0, 0.8, 801))[0]
+    fixed = allpairs(info, np.ones((1, k)), grid, rate=prevalence)[0]
+    fine = allpairs(info, np.ones((1, k)), np.linspace(0, 0.8, 801), rate=prevalence)[0]
     rng = np.random.default_rng(seed)
     dev = []
     for j in range(0, draws, 50):
@@ -59,7 +65,7 @@ def audit(t, draws=5000, seed=11103):
         good = np.logical_and.reduce([Z[:, np.unique(g[u > 0])].sum(1) > 0 for u in w])
         if not good.any():
             continue
-        b = allpairs(info, Z[good], grid)
+        b = allpairs(info, Z[good], grid, rate=prevalence)
         dev.extend(
             np.maximum(b[:, :, 1] - fixed[:, 0], fixed[:, 1] - b[:, :, 0]).max((1, 2))
         )
@@ -90,12 +96,21 @@ def audit(t, draws=5000, seed=11103):
     return pd.DataFrame(out)
 
 
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("csv")
-    p.add_argument("out")
-    p.add_argument("--draws", type=int, default=5000)
-    opt = p.parse_args()
+def add_arguments(parser):
+    parser.add_argument("csv")
+    parser.add_argument("out")
+    parser.add_argument("--draws", type=int, default=5000)
+    parser.add_argument("--seed", type=int, default=11103)
+    parser.add_argument(
+        "--prevalence",
+        type=float,
+        default=P,
+        help="Standardized positive prevalence strictly between 0 and 1 (default: 902/24792)",
+    )
+    return parser
+
+
+def run_cli(opt):
     with open(opt.csv, encoding="utf-8-sig", newline="") as source:
         header = next(csv.reader(source), [])
     if not header or len(header) != len(set(header)):
@@ -103,4 +118,15 @@ if __name__ == "__main__":
     t = pd.read_csv(
         opt.csv, dtype={"group": str, "cluster": str}, keep_default_na=False
     )
-    audit(t, opt.draws).to_csv(opt.out, index=False, mode="x")
+    audit(t, opt.draws, seed=opt.seed, prevalence=opt.prevalence).to_csv(
+        opt.out, index=False, mode="x", lineterminator="\n"
+    )
+
+
+def main(argv=None):
+    parser = add_arguments(argparse.ArgumentParser(description=__doc__))
+    run_cli(parser.parse_args(argv))
+
+
+if __name__ == "__main__":
+    main()

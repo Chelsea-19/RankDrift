@@ -1,6 +1,7 @@
 """Verify SHA-256 of the release files. No extra packages required."""
 
-import hashlib, json
+import hashlib
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -22,7 +23,7 @@ def verify(root=ROOT):
             or hashlib.sha256(f.read_bytes()).hexdigest() != expected
         ):
             raise ValueError("File missing or changed: " + rel)
-    for folder in ("data", "examples", "tests", ".github"):
+    for folder in ("data", "examples", "rankdrift", "tests", ".github"):
         for f in (root / folder).rglob("*"):
             if (
                 f.is_file()

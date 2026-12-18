@@ -1,6 +1,11 @@
-import tempfile, unittest, json, hashlib, subprocess, sys
+import hashlib
+import json
 from pathlib import Path
-from verify import verify, ROOT
+import subprocess
+import sys
+import tempfile
+import unittest
+from verify import ROOT, verify
 
 
 class Release(unittest.TestCase):
@@ -36,11 +41,10 @@ class Release(unittest.TestCase):
             d = Path(td)
             target = d / "summary.json"
             target.write_bytes(b"original")
-            script = "demo.py" if (ROOT / "demo.py").exists() else "reproduce.py"
             p = subprocess.run(
-                [sys.executable, "-B", ROOT / script, "--out", d],
+                [sys.executable, "-B", "-m", "rankdrift", "demo", "--out", str(d)],
                 capture_output=True,
-                cwd=d,
+                cwd=ROOT,
             )
             self.assertNotEqual(p.returncode, 0)
             self.assertIn(b"new", p.stderr)

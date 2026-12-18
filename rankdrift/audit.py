@@ -1,10 +1,15 @@
 """Audit paired binary rankings under changes in the negative pool. Offline CPU CLI."""
 
-import argparse, json, hashlib, html, csv
+import argparse
+import csv
+import hashlib
+import html
+import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
+from .engine import P
 
 COLS = ["group", "cluster", "label", "score_a", "score_b"]
 Q = np.linspace(0, 0.8, 41)
@@ -209,9 +214,9 @@ def write_report(out, stats, z):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     (out / "summary.json").write_text(
-        json.dumps(stats, indent=2, allow_nan=False), encoding="utf8"
+        json.dumps(stats, indent=2, allow_nan=False), encoding="utf8", newline="\n"
     )
-    z.to_csv(out / "curve.csv", index=False)
+    z.to_csv(out / "curve.csv", index=False, lineterminator="\n")
     cols = ["change"] + (["band_low", "band_high"] if "band_low" in z else [])
     limit = max(0.0001, abs(z[cols]).max().max()) * 1.1
 
@@ -269,7 +274,7 @@ def write_report(out, stats, z):
         )
         + "</table>"
     )
-    (out / "report.html").write_text(body, encoding="utf8")
+    (out / "report.html").write_text(body, encoding="utf8", newline="\n")
 
 
 def load_csv(path):
@@ -331,24 +336,31 @@ def fine_order(t, p):
     )
 
 
-def main():
-    a = argparse.ArgumentParser(description=__doc__)
-    a.add_argument("csv", type=Path)
-    a.add_argument("--out", required=True)
-    a.add_argument("--prevalence", required=True, type=float)
-    a.add_argument("--draws", type=int, default=2000)
-    a.add_argument("--seed", type=int, default=9013)
-    a.add_argument(
+def add_arguments(parser):
+    parser.add_argument("csv", type=Path)
+    parser.add_argument("--out", required=True)
+    parser.add_argument(
+        "--prevalence",
+        type=float,
+        default=P,
+        help="Standardized positive prevalence strictly between 0 and 1 (default: 902/24792)",
+    )
+    parser.add_argument("--draws", type=int, default=2000)
+    parser.add_argument("--seed", type=int, default=9013)
+    parser.add_argument(
         "--pilot",
         type=Path,
         help="Optional labelled pilot with disjoint group and cluster IDs",
     )
-    a.add_argument(
+    parser.add_argument(
         "--fine",
         action="store_true",
         help="Additionally bound the order on 800 intervals of width 0.001",
     )
-    x = a.parse_args()
+    return parser
+
+
+def run_cli(x):
     t = load_csv(x.csv)
     stats, z = analysis(t, x.prevalence, x.draws, x.seed)
     if x.pilot:
@@ -357,8 +369,15 @@ def main():
     stats["input_sha256"] = hashlib.sha256(x.csv.read_bytes()).hexdigest()
     write_report(x.out, stats, z)
     if x.fine:
-        fine_order(t, x.prevalence).to_csv(Path(x.out) / "order.csv", index=False)
+        fine_order(t, x.prevalence).to_csv(
+            Path(x.out) / "order.csv", index=False, lineterminator="\n"
+        )
     print(Path(x.out) / "report.html")
+
+
+def main(argv=None):
+    parser = add_arguments(argparse.ArgumentParser(description=__doc__))
+    run_cli(parser.parse_args(argv))
 
 
 if __name__ == "__main__":

@@ -1,23 +1,26 @@
+import json
 from pathlib import Path
-import unittest, tempfile
+import tempfile
+import unittest
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
-from examples import generate
-from engine import P
-from trial11 import commit, evaluate, load, inputs
-from joint11 import audit
-from rankaudit import (
+from rankdrift.audit import (
     analysis,
     arrays,
     clean,
-    load_csv,
-    yield_table,
-    prep,
+    compare_pilot,
     curve,
     interval_bounds,
-    compare_pilot,
+    load_csv,
+    prep,
+    yield_table,
 )
+from rankdrift.cli import main as cli_main
+from rankdrift.engine import P
+from rankdrift.examples import generate
+from rankdrift.joint import audit
+from rankdrift.trial import commit, evaluate, inputs, load
 
 
 class Audit(unittest.TestCase):
@@ -64,10 +67,15 @@ class Audit(unittest.TestCase):
         x = audit(self.data, 100)
         self.assertEqual(len(x), 3)
         self.assertTrue((x.valid == 100).all())
+        alt = audit(self.data, 100, prevalence=0.2)
+        self.assertEqual(len(alt), 3)
+        self.assertNotAlmostEqual(x.lower.iloc[0], alt.lower.iloc[0])
         small = audit(self.data.head(64), 100)
         self.assertTrue((small.joint_order == "insufficient support").all())
         with self.assertRaises(ValueError):
             audit(self.data, 99)
+        with self.assertRaises(ValueError):
+            audit(self.data, 100, prevalence=0.0)
 
     def test_group_nesting(self):
         t = self.data.copy()
@@ -107,6 +115,11 @@ class Audit(unittest.TestCase):
             )
             s = analysis(self.data, P, 0)[0]
             self.assertAlmostEqual(t.observed.iloc[0], s["shift"])
+            r_alt = Path(td) / "r_alt.json"
+            key_alt = commit(a, b, r_alt, prevalence=0.2)
+            t_alt = evaluate(a, b, r_alt, key_alt, y).set_index("method")
+            s_alt = analysis(self.data, 0.2, 0)[0]
+            self.assertAlmostEqual(t_alt.observed.iloc[0], s_alt["shift"])
             with self.assertRaises(FileExistsError):
                 commit(a, b, r)
             with self.assertRaises(ValueError):
@@ -118,6 +131,19 @@ class Audit(unittest.TestCase):
             r.write_bytes(r.read_bytes() + b" ")
             with self.assertRaises(ValueError):
                 evaluate(a, b, r, key, y)
+
+    def test_cli_forecast_subcommand(self):
+        a, b = self.d / "training.csv", self.d / "target.csv"
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "forecast.json"
+            cli_main(["forecast", str(a), str(b), "--prevalence", "0.2", "--out", str(out)])
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            self.assertAlmostEqual(payload["case_fraction"], 0.2)
+            self.assertEqual(len(payload["estimates"]), 9)
+            self.assertAlmostEqual(
+                payload["estimates"]["primary"] * 2,
+                payload["estimates"]["single"],
+            )
 
     def test_blind_schema(self):
         with tempfile.TemporaryDirectory() as td:

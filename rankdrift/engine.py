@@ -35,6 +35,8 @@ def expected(g, p):
 
 
 def estimand(scores, w, rate=P):
+    if not (0 < rate < 1) or not np.isfinite(rate):
+        raise ValueError("Specify a case fraction strictly between zero and one")
     total = w.sum(1)
     if min(total) <= 0:
         raise ValueError("Missing stratum")
@@ -78,11 +80,11 @@ def orders(a, b):
     return [dense(-np.asarray(f, dtype=float)) for f in (a, b)]
 
 
-def actual(g, y, a, b):
-    return estimand(orders(a, b), strata(dense(g), np.asarray(y, float)))
+def actual(g, y, a, b, rate=P):
+    return estimand(orders(a, b), strata(dense(g), np.asarray(y, float)), rate=rate)
 
 
-def forecast(source, target):
+def forecast(source, target, rate=P):
     g, y, a, b = source
     h, c, d = target
     g = dense(g)
@@ -93,13 +95,13 @@ def forecast(source, target):
     t = strata(g, y)
     s = orders(a, b)
     u = orders(c, d)
-    direct = estimand(s, t)
+    direct = estimand(s, t, rate=rate)
     output = dict(
         zero=0.0, direct=direct[0], linear=direct[1], quarter=0.25 * direct[0]
     )
     domain = logistic(X, np.arange(len(gg)) >= len(g), x).clip(0.001, 0.999)
     ratio = (domain / (1 - domain) * len(g) / len(h)).clip(0.1, 10)
-    output["odds"] = estimand(s, t * ratio)[0]
+    output["odds"] = estimand(s, t * ratio, rate=rate)[0]
     p = logistic(x, y, z)
-    output["product"] = estimand(u, expected(h, p))[0]
+    output["product"] = estimand(u, expected(h, p), rate=rate)[0]
     return output

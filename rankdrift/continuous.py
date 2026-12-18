@@ -1,8 +1,8 @@
 """Post hoc simultaneous bands. Bootstrap approximation with deterministic bounds between knots."""
 
-import numpy as np
 from itertools import combinations
-from engine import P
+import numpy as np
+from .engine import P
 
 
 def params(score, w, g):
@@ -11,7 +11,9 @@ def params(score, w, g):
     return len(levels), [(ix[t > 0], g[t > 0]) for t in w]
 
 
-def bounds(info, Z, q):
+def bounds(info, Z, q, rate=P):
+    if not (0 < rate < 1) or not np.isfinite(rate):
+        raise ValueError("Specify a case fraction strictly between zero and one")
     L, parts = info
 
     def cdf(ix, cl):
@@ -25,8 +27,8 @@ def bounds(info, Z, q):
 
     r, a, b = [cdf(*t) for t in parts]
     num = np.diff(r, prepend=0, axis=1) * r
-    base = r + (1 / P - 1) * a
-    delta = (1 / P - 1) * (b - a)
+    base = r + (1 / rate - 1) * a
+    delta = (1 / rate - 1) * (b - a)
     prev = num / (base + q[0] * delta).clip(min=1.0e-30)
     lo = []
     hi = []
@@ -38,8 +40,8 @@ def bounds(info, Z, q):
     return np.array(lo).T, np.array(hi).T
 
 
-def allpairs(info, Z, q):
-    limits = [bounds(s, Z, q) for s in info]
+def allpairs(info, Z, q, rate=P):
+    limits = [bounds(s, Z, q, rate=rate) for s in info]
     return np.stack(
         [
             np.stack([a[0] - b[1], a[1] - b[0]], axis=1)

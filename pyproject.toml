@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rankdrift"
+version = "1.0.0"
+description = "Standalone statistical auditing tool for binary predictor rankings across control mixtures."
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.11"
+authors = [{name = "Chelsea-19"}]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "scikit-learn>=1.3",
+    "threadpoolctl>=3.0",
+]
+
+[project.urls]
+Repository = "https://github.com/Chelsea-19/RankDrift"
+
+[project.scripts]
+rankdrift = "rankdrift.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rankdrift*"]

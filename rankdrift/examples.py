@@ -1,7 +1,8 @@
 """Create an artificial fixture. No stored records or study parameters are read."""
 
+import csv
 from pathlib import Path
-import csv, random
+import random
 
 
 def generate(out):

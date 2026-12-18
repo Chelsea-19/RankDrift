@@ -1,10 +1,12 @@
 # RankDrift
 
-[![Windows and Linux checks](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml/badge.svg?branch=main)](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml) · **Python 3.11** · **CPU** · **Offline after installation**
+[![Windows and Linux checks](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml/badge.svg?branch=main)](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml) · **Python 3.11+** · **CPU** · **MIT License** · **Offline after installation**
 
-**Would the same model still win if you changed where the negative examples came from?** RankDrift takes a CSV of existing scores and shows how that choice affects average precision (AP). You can inspect a pair of models, compare several at once or record a forecast before target labels arrive.
+**Would the same model still win if you changed where the negative examples came from?** RankDrift is the standalone statistical auditing tool accompanying *Certifying splicing predictor rankings across score definitions and control mixtures*. Given a CSV of predictor scores, it evaluates how average precision (AP) gaps behave across control mixtures, certifies pairwise rankings jointly across multiple predictors, and locks unlabeled drift forecasts before target labels arrive.
 
-[Run the demo](#run-the-demo) · [Prepare a CSV](#prepare-a-csv) · [Compare models](#compare-models) · [Lock a forecast](#lock-a-forecast) · [Statistical details](METHODS.md)
+This repository provides the standalone statistical package and a self-contained synthetic demonstration. Empirical benchmark cohorts analyzed in the paper (MFASS, COMPASS, and ClinVar, including the processed human benchmark at Zenodo [10.5281/zenodo.18413912](https://doi.org/10.5281/zenodo.18413912)) are obtained from their original public sources rather than redistributed here.
+
+[Run the demo](#run-the-demo) · [Prepare a CSV](#prepare-a-csv) · [Compare models](#compare-models) · [Lock a forecast](#lock-a-forecast) · [External datasets](#external-datasets) · [Statistical details](METHODS.md)
 
 ![On the synthetic fixture A starts ahead at zero, but B leads when half of negatives come from all-negative groups.](docs/demo.svg)
 
@@ -21,7 +23,7 @@ The gap changes by **−0.1055 AP units**. A reversal occurs because the gap cro
 
 ## Run the demo
 
-Start in a terminal with 64-bit Python 3.11. Cloning a private repository requires GitHub access.
+Start in a terminal with 64-bit Python 3.11 or newer.
 
 ```sh
 git clone https://github.com/Chelsea-19/RankDrift.git
@@ -48,8 +50,10 @@ python3.11 -m venv .venv
 python -B verify.py
 python -m pip install --only-binary=:all: --require-hashes -r requirements.txt
 python -m pip check
-python -B demo.py --out out
+python -B -m rankdrift demo --out out
 ```
+
+You can also install the `rankdrift` console entry point locally (`python -m pip install --no-deps --no-build-isolation -e .`) and invoke `rankdrift <subcommand>` directly.
 
 Open **`out/audit/report.html`** in your browser. The demo generates 320 synthetic target records in 80 groups and 40 clusters, then runs all three workflows. No study files, GPU, API key or model download are needed. Each run needs a fresh destination.
 
@@ -78,18 +82,20 @@ This tiny example illustrates the schema. Use `out/joint.csv` for the working ex
 
 ## Compare models
 
+All commands default to the MFASS reference prevalence (`902/24792 ≈ 0.0363827`), and accept `--prevalence <value>` (strictly between 0 and 1) to match any target cohort.
+
 ### Two scores with known labels
 
 ```sh
-python -B rankaudit.py out/joint.csv --prevalence 0.03638270409809616 --draws 2000 --fine --out paired-report
+python -B -m rankdrift audit out/joint.csv --prevalence 0.03638270409809616 --draws 2000 --fine --out paired-report
 ```
 
-This reads `score_a` and `score_b`. Choose a prevalence strictly between zero and one. The value above matches the fixed 902/24,792 used by the joint and forecast workflows. The HTML chart shows the **change in the gap**. The README chart shows **each AP separately**. The shaded band covers a 41-point grid. The `--fine` bounds describe the observed sample between grid points.
+This reads `score_a` and `score_b`. The HTML chart shows the **change in the gap**. The README chart shows **each AP separately**. The shaded band covers a 41-point grid. The `--fine` bounds describe the observed sample between grid points.
 
 ### Several scores with known labels
 
 ```sh
-python -B joint11.py out/joint.csv joint-results.csv --draws 5000
+python -B -m rankdrift joint out/joint.csv joint-results.csv --draws 5000 --prevalence 0.03638270409809616
 ```
 
 Place `group,cluster,label` first, followed by at least two named score columns. For every pair, the output identifies A and B by column name. Read `joint_order` before interpreting the point estimates.
@@ -110,19 +116,36 @@ Use this workflow when the training set is labeled and the target scores are kno
 | Unlabeled target | `record,group,score_a,score_b` |
 | Labels released later | `record,label` |
 
+To inspect the nine forecasts directly without writing a receipt:
+
+```sh
+python -B -m rankdrift forecast out/training.csv out/target.csv --prevalence 0.03638270409809616
+```
+
 **Before labels arrive**, make sure training and target groups do not overlap. Run the following command and store its printed SHA-256 digest independently of the receipt.
 
 ```sh
-python -B trial11.py out/training.csv out/target.csv receipt.json
+python -B -m rankdrift trial out/training.csv out/target.csv receipt.json --prevalence 0.03638270409809616
 ```
 
-**After labels arrive**, replace `SAVED_SHA256` with the original digest. Each target record needs exactly one matching label. Row order can differ.
+**After labels arrive**, replace `SAVED_SHA256` with the original digest. Each target record needs exactly one matching label. Row order can differ. Evaluation automatically uses the `case_fraction` locked in `receipt.json`.
 
 ```sh
-python -B trial11.py out/training.csv out/target.csv receipt.json --labels out/labels.csv --expected SAVED_SHA256 --out comparison.csv
+python -B -m rankdrift trial out/training.csv out/target.csv receipt.json --labels out/labels.csv --expected SAVED_SHA256 --out comparison.csv
 ```
 
 A negative `error_minus_zero` means the method had smaller absolute error than predicting zero change on this target. The digest detects changes to the receipt. The evaluation also checks the recorded inputs and scripts. Independent custody and timestamps are still needed for a prospective blind study. The synthetic demo cannot establish forecasting performance on new studies.
+
+## External datasets
+
+To audit an external benchmark (for example, the processed human splicing benchmark at Zenodo [10.5281/zenodo.18413912](https://doi.org/10.5281/zenodo.18413912) or your own scored cohort), export a CSV outside this repository with columns `group,cluster,label,<score_1>,<score_2>[,...]`:
+
+- `group`: assay unit defining mixed vs. control-only negative pools (for example, exon or minigene ID).
+- `cluster`: independent resampling unit containing one or more groups (for example, connected component or gene ID); each `group` must nest inside a single `cluster`.
+- `label`: binary outcome (`1` = positive/disruptive, `0` = negative/neutral).
+- `<score_i>`: finite numeric predictor scores oriented so higher values favor `label == 1`.
+
+Then run `rankdrift audit` (with `score_a,score_b`) or `rankdrift joint` (for two or more predictors), passing `--prevalence` set to the positive fraction of your reference cohort.
 
 ## Verification and reuse
 
@@ -130,6 +153,6 @@ A negative `error_minus_zero` means the method had smaller absolute error than p
 python -B -m unittest discover -s tests -v
 ```
 
-The tests compare weighted AP with scikit-learn, check ties and continuous bounds, and challenge the receipt with altered files. If verification fails, use a clean checkout with LF line endings. Keep real data and reports outside the repository.
+The tests compare weighted AP with scikit-learn, check ties and continuous bounds, verify configurable prevalence, and challenge the receipt with altered files. If verification fails, use a clean checkout with LF line endings. Keep real data and reports outside the repository.
 
-See [Methods and data](METHODS.md) for the formulas, resampling assumptions and limits. Cite the [software metadata](CITATION.cff) together with the commit you used. This private preview has no public software licence.
+See [Methods and data](METHODS.md) for the formulas, resampling assumptions and limits. Cite the [software metadata](CITATION.cff) together with the version and commit you used. Released under the [MIT License](LICENSE).
