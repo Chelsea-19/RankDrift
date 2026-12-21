@@ -1,5 +1,7 @@
 # RankDrift
 
+[Interactive Digits](https://chelsea-19.github.io/RankDrift/) · [Interactive Digits audit and estimator API](docs/API.md) · [Install v1.2.0](https://github.com/Chelsea-19/RankDrift/releases/download/v1.2.0/rankdrift-1.2.0-py3-none-any.whl)
+
 [![Windows and Linux checks](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml/badge.svg?branch=main)](https://github.com/Chelsea-19/RankDrift/actions/workflows/reproduce.yml) · **Python 3.11+** · **CPU** · **MIT License** · **Offline after installation**
 
 **Would the same model still win if you changed where the negative examples came from?** RankDrift is the standalone statistical auditing tool accompanying *Certifying splicing predictor rankings across score definitions and control mixtures*. Given a CSV of predictor scores, it evaluates how average precision (AP) gaps behave across control mixtures, certifies pairwise rankings jointly across multiple predictors, and locks unlabeled drift forecasts before target labels arrive.

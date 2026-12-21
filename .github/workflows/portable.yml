@@ -20,3 +20,4 @@ jobs:
           cd "$RUNNER_TEMP"
           rankdrift preflight "$GITHUB_WORKSPACE/examples/input.csv"
           python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -p test_portable.py
+          python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -p test_extensions.py

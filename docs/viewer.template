@@ -1,0 +1,20 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>RankDrift | Digits</title>
+<style>body{margin:8vh auto;padding:1rem;max-width:740px;background:#102238;color:#edf7ff;font:18px/1.55 system-ui}a,b,output{color:#72e5ce}h1{line-height:1.1}input,svg{width:100%}input{accent-color:#72e5ce}output{display:block;font:1.1em monospace}</style>
+<main><b>RANKDRIFT / 01</b><h1>Does the ranking gap move?</h1>
+<p>Digits · 8 vs rest · prevalence fixed at 10%. Each six consecutive held-out rows form an artificial group. These groups illustrate sensitivity only.</p>
+<p>Average precision · <b>A Logistic regression</b> / <span style="color:#ffc578">B Random forest</span></p>
+<svg viewBox="0 0 600 210" role="img" aria-label="Average precision across control mixtures"><g id="lines"></g><path id="cursor" stroke="white"/></svg>
+<label>Share of controls from negative-only groups<input id="mix" type="range" min="0" max="40" value="25"></label>
+<output id="values" aria-live="polite"></output><p>Point estimates on 719 held-out examples. The vertical scale spans the observed AP range. Use the bootstrap bands before interpreting differences.</p>
+<a href="https://github.com/Chelsea-19/RankDrift/blob/main/docs/API.md">Reproduce this example ↗</a></main>
+<script>
+const rows=__ROWS__, get=id=>document.getElementById(id), all=rows.flatMap(r=>[r.ap_a,r.ap_b]),lo=Math.min(...all),hi=Math.max(...all);
+for(const [key,color] of [['ap_a','#72e5ce'],['ap_b','#ffc578']]){
+const p=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+p.setAttribute('points',rows.map((r,i)=>[i*15,195-180*(r[key]-lo)/(hi-lo||1)].join(',')).join(' '));
+p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width',3);get('lines').append(p)}
+function render(){const i=+get('mix').value,r=rows[i];get('cursor').setAttribute('d','M'+i*15+' 0v210');
+get('values').value=Math.round(100*r.q)+'% | A '+r.ap_a.toFixed(4)+' | B '+r.ap_b.toFixed(4)+' | A − B '+r.difference.toFixed(4)+' | Δ gap '+r.change.toFixed(4)+' (95% band '+r.band_low.toFixed(4)+' to '+r.band_high.toFixed(4)+')'}
+get('mix').oninput=render;render()
+</script></html>

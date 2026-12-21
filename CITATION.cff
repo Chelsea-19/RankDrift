@@ -4,6 +4,6 @@ title: "RankDrift"
 type: software
 authors:
   - name: "Chelsea-19"
-version: "1.1.0"
+version: "1.2.0"
 license: MIT
 repository-code: "https://github.com/Chelsea-19/RankDrift"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rankdrift"
-version = "1.1.0"
+version = "1.2.0"
 description = "Standalone statistical auditing tool for binary predictor rankings across control mixtures."
 readme = "README.md"
 license = {file = "LICENSE"}
