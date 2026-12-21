@@ -1,0 +1,4 @@
+group,cluster,label,score_a,score_b
+g1,c1,1,0.9,0.8
+g1,c1,0,0.3,0.5
+g2,c2,0,0.2,0.1

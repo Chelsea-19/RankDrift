@@ -21,6 +21,19 @@ The demo holds the positive examples and their prevalence fixed. At the left edg
 
 The gap changes by **−0.1055 AP units**. A reversal occurs because the gap crosses zero. A large change alone would not establish a reversal. In this generated example the joint comparison returns `unresolved`, so the sample does not support declaring a stable winner across the entire interval.
 
+## Offline quick check
+
+Check paired CSV inputs and report stratum counts before bootstrapping. Run from the repository root with Python 3.11.
+
+```sh
+python -m pip install .
+rankdrift preflight examples/input.csv
+```
+
+Expect one mixed positive, one mixed negative and one negative-only control. This fixture tests format only. Run rankdrift demo --out new-demo for the full synthetic audit.
+
+[Input example](examples/input.csv) · [Releases](https://github.com/Chelsea-19/RankDrift/releases) · [Contribute](CONTRIBUTING.md)
+
 ## Run the demo
 
 Start in a terminal with 64-bit Python 3.11 or newer.

@@ -1,9 +1,9 @@
 cff-version: 1.2.0
-message: "Cite the exact software version and commit used in your analysis."
+message: "Cite the exact software version used."
 title: "RankDrift"
 type: software
 authors:
   - name: "Chelsea-19"
-version: "1.0.0"
+version: "1.1.0"
 license: MIT
 repository-code: "https://github.com/Chelsea-19/RankDrift"

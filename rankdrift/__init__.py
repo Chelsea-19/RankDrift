@@ -8,7 +8,7 @@ from .joint import audit as joint_audit
 from .stable import check, forecasts
 from .trial import commit, evaluate
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "P",

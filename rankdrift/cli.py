@@ -1,7 +1,24 @@
 """Unified command-line interface for RankDrift."""
 
 import argparse
+import json
 from . import __version__, audit, demo, forecast, joint, trial
+
+
+def preflight(args):
+    try:
+        table = audit.load_csv(args.csv)
+        _, masks, _ = audit.arrays(table)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Input rejected: {exc}") from None
+    print(json.dumps({
+        "rows": len(table),
+        "groups": int(table.group.nunique()),
+        "clusters": int(table.cluster.nunique()),
+        "mixed_positives": int(masks[0].sum()),
+        "mixed_negatives": int(masks[1].sum()),
+        "negative_only_controls": int(masks[2].sum()),
+    }, sort_keys=True))
 
 
 def build_parser():
@@ -13,6 +30,10 @@ def build_parser():
         "--version", action="version", version=f"%(prog)s {__version__}"
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    validate = sub.add_parser("preflight", help="Validate a paired audit CSV without fitting")
+    validate.add_argument("csv")
+    validate.set_defaults(_handler=preflight)
 
     p_demo = sub.add_parser(
         "demo", help="Run all three workflows on synthetic observations"
